@@ -1,0 +1,16 @@
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\bin\Debug\net10.0-windows\api.config.json
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\bin\Debug\net10.0-windows\CursaAqui.App.exe
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\bin\Debug\net10.0-windows\CursaAqui.App.deps.json
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\bin\Debug\net10.0-windows\CursaAqui.App.runtimeconfig.json
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\bin\Debug\net10.0-windows\CursaAqui.App.dll
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\bin\Debug\net10.0-windows\CursaAqui.App.pdb
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.AssemblyInfoInputs.cache
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.AssemblyInfo.cs
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.csproj.CoreCompileInputs.cache
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.dll
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\refint\CursaAqui.App.dll
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.pdb
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqui.App.genruntimeconfig.cache
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\ref\CursaAqui.App.dll
+C:\Users\guile\Downloads\CursaAqui_App_corrigido\CursaAqui.App\obj\Debug\net10.0-windows\CursaAqu.722B2CCF.Up2Date

@@ -118,3 +118,23 @@ No terminal, a partir do diretório raiz ou da pasta `CursaAqui.App`:
 cd "CursaAqui.App"
 dotnet run
 ```
+
+---
+
+## 🔌 Integração com a CursaAqui-API
+
+O desktop não guarda dados localmente: tudo é lido e gravado na API (Azure). O endereço fica em `api.config.json` (ou na variável de ambiente `CURSAAQUI_API_URL`).
+
+| Tela | Endpoints usados |
+| :--- | :--- |
+| Login / sessão | `POST api/auth/login`, `GET api/auth/permissoes` |
+| Usuários | `GET api/usuarios`, `POST api/usuarios`, `PATCH api/usuarios/{id}/ativo` |
+| Permissões | `GET api/permissoes`, `PUT api/permissoes` |
+| Cursos | `GET api/cursos`, `GET api/professores`, `POST/PUT api/cursos`, `PATCH api/cursos/{id}/ativo` |
+| Matrículas | `GET api/alunos`, `GET api/matriculas`, `POST api/matriculas`, `PATCH api/matriculas/{id}/status`, `PATCH api/matriculas/{id}` |
+| Atendimentos | `GET/POST api/atendimentos`, `PATCH api/atendimentos/{id}/status` |
+| Parâmetros | `GET/PUT api/parametros` |
+
+A API não possui `DELETE` para usuários, cursos, matrículas ou atendimentos; a "exclusão" no sistema é feita por **inativação/cancelamento**.
+Teste de fumaça: `Testes/Testar-Integracao.ps1` (veja o cabeçalho do arquivo).
+O login não vem mais preenchido: digite e-mail e senha de um usuário cadastrado na API.

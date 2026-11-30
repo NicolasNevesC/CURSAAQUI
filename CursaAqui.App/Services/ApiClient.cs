@@ -12,13 +12,13 @@ namespace CursaAqui.App.Services;
 /// </summary>
 public static class ApiConfig
 {
-    public const string UrlPadrao = "http://localhost:5035";
+    public const string UrlPadrao = "https://cursaaqui-api-guile-gzbyahekb0a3hacg.canadacentral-01.azurewebsites.net";
     public static string BaseUrl { get; } = Resolver();
 
     private static string Resolver()
     {
         var env = Environment.GetEnvironmentVariable("CURSAAQUI_API_URL");
-        if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
+        if (UrlValida(env)) return env!.Trim();
 
         try
         {
@@ -26,7 +26,7 @@ public static class ApiConfig
             if (File.Exists(caminho))
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(caminho));
-                if (doc.RootElement.TryGetProperty("BaseUrl", out var v) && !string.IsNullOrWhiteSpace(v.GetString()))
+                if (doc.RootElement.TryGetProperty("BaseUrl", out var v) && UrlValida(v.GetString()))
                     return v.GetString()!.Trim();
             }
         }
@@ -36,6 +36,10 @@ public static class ApiConfig
         }
         return UrlPadrao;
     }
+
+    // Evita travar o app por causa de uma URL digitada errada no arquivo de configuração
+    private static bool UrlValida(string? url) =>
+        Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp);
 }
 
 /// <summary>Resposta de uma chamada: Sucesso, dados (quando houver) e a mensagem de erro já pronta para exibir.</summary>
@@ -59,18 +63,27 @@ public class ApiClient
     };
 
     private readonly HttpClient _http;
+    private bool _comToken;
+    private bool _sessaoExpiradaAvisada;
+
+    /// <summary>Disparado uma única vez quando a API recusa o token (expirado ou usuário inativado) no meio da sessão.</summary>
+    public static event Action? SessaoExpirada;
 
     private ApiClient()
     {
         _http = new HttpClient
         {
             BaseAddress = new Uri(ApiConfig.BaseUrl.TrimEnd('/') + "/"),
-            Timeout = TimeSpan.FromSeconds(20)
+            Timeout = TimeSpan.FromSeconds(60) // o Azure SQL gratuito pode levar um tempo para "acordar" na primeira chamada
         };
     }
 
-    public void DefinirToken(string? token) =>
-        _http.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(token) ? null : new AuthenticationHeaderValue("Bearer", token);
+    public void DefinirToken(string? token)
+    {
+        _comToken = !string.IsNullOrEmpty(token);
+        _sessaoExpiradaAvisada = false;
+        _http.DefaultRequestHeaders.Authorization = _comToken ? new AuthenticationHeaderValue("Bearer", token) : null;
+    }
 
     public Task<ApiResultado<T>> GetAsync<T>(string url) => EnviarAsync<T>(HttpMethod.Get, url, null);
     public Task<ApiResultado<T>> PostAsync<T>(string url, object? corpo) => EnviarAsync<T>(HttpMethod.Post, url, corpo);
@@ -94,6 +107,12 @@ public class ApiClient
 
                 var dados = await resp.Content.ReadFromJsonAsync<T>(Json);
                 return new ApiResultado<T>(true, dados, "", resp.StatusCode);
+            }
+
+            if (resp.StatusCode == HttpStatusCode.Unauthorized && _comToken && !_sessaoExpiradaAvisada)
+            {
+                _sessaoExpiradaAvisada = true;
+                SessaoExpirada?.Invoke();
             }
 
             var texto = await resp.Content.ReadAsStringAsync();

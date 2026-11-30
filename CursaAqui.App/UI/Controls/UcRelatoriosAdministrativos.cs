@@ -188,9 +188,8 @@ public class UcRelatoriosAdministrativos : UserControl
             sb.AppendLine(new string('-', 90));
 
             var pendentes = repo.Matriculas.Where(m =>
-                (m.Status == StatusMatricula.Ativa && m.NotaFinal < mediaMin) ||
-                m.Status == StatusMatricula.Trancada ||
-                m.Status == StatusMatricula.Cancelada
+                (m.Status == StatusMatricula.Ativa && m.TemNota && m.NotaFinal < mediaMin) ||
+                m.Status == StatusMatricula.Trancada
             ).ToList();
 
             foreach (var m in pendentes)

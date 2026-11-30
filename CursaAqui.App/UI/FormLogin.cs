@@ -82,7 +82,6 @@ public class FormLogin : Form
             AutoSize = true
         };
         _txtEmail.Location = new Point(20, 132);
-        _txtEmail.Text = "admin@cursaaqui.com";
 
         var lblSenha = new Label
         {
@@ -93,7 +92,6 @@ public class FormLogin : Form
             AutoSize = true
         };
         _txtSenha.Location = new Point(20, 194);
-        _txtSenha.Text = "Trocar@123";
         _txtSenha.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) TentarLogin(); };
 
         _lblMensagem.Location = new Point(20, 226);

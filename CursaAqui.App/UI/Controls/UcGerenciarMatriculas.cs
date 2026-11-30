@@ -450,8 +450,8 @@ public class FormLancarNota : Form
         MinimizeBox = false;
         BackColor = Color.White;
 
-        _numNota.Value = (decimal)matricula.NotaFinal;
-        _numProgresso.Value = matricula.ProgressoPercentual;
+        _numNota.Value = Math.Clamp((decimal)Math.Round(matricula.NotaFinal, 1), _numNota.Minimum, _numNota.Maximum);
+        _numProgresso.Value = Math.Clamp(matricula.ProgressoPercentual, (int)_numProgresso.Minimum, (int)_numProgresso.Maximum);
 
         var panel = new FlowLayoutPanel
         {

@@ -175,7 +175,8 @@ public class UcVisualizarRelatorios : UserControl
             int ativas = mats.Count(m => m.Status == StatusMatricula.Ativa);
             int conc = mats.Count(m => m.Status == StatusMatricula.Concluida);
             int tranc = mats.Count(m => m.Status == StatusMatricula.Trancada || m.Status == StatusMatricula.Cancelada);
-            double media = mats.Count > 0 ? mats.Average(m => m.NotaFinal) : 0.0;
+            var comNota = mats.Where(m => m.TemNota).ToList();
+            double media = comNota.Count > 0 ? comNota.Average(m => m.NotaFinal) : 0.0;
 
             _gridAnalise.Rows.Add(c.Titulo, c.Categoria, $"{c.CargaHoraria}h", total, ativas, conc, tranc, $"{media:F1} / 10.0");
         }
@@ -254,7 +255,8 @@ public class UcVisualizarRelatorios : UserControl
         foreach (var c in repo.Cursos)
         {
             var mats = repo.Matriculas.Where(m => m.CursoId == c.Id).ToList();
-            double media = mats.Count > 0 ? mats.Average(m => m.NotaFinal) : 0.0;
+            var comNota = mats.Where(m => m.TemNota).ToList();
+            double media = comNota.Count > 0 ? comNota.Average(m => m.NotaFinal) : 0.0;
             string titulo = c.Titulo.Length > 38 ? c.Titulo[..35] + "..." : c.Titulo;
             sb.AppendLine(string.Format("{0,-40} | {1,-8} | {2,-10} | {3,-10:F1}", titulo, $"{c.CargaHoraria}h", mats.Count, media));
         }

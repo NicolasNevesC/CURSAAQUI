@@ -90,6 +90,7 @@ public static class ApiMapper
         DataMatricula = Local(m.DataMatricula),
         Status = m.Status,
         NotaFinal = (double)(m.NotaFinal ?? 0m),
+        TemNota = m.NotaFinal.HasValue,
         ProgressoPercentual = m.ProgressoPercentual,
         PeriodoLetivo = m.PeriodoLetivo,
         Observacoes = m.Observacoes ?? string.Empty

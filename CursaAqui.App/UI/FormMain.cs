@@ -159,7 +159,24 @@ public class FormMain : Form
         Controls.Add(_topbar);
         Controls.Add(_sidebar);
 
+        ApiClient.SessaoExpirada += AoExpirarSessao;
+        FormClosed += (s, e) => ApiClient.SessaoExpirada -= AoExpirarSessao;
+
         MontarMenuPorPerfil();
+    }
+
+    // A API recusou o token (expirou ou o usuário foi inativado): volta para o login
+    private void AoExpirarSessao()
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired) { BeginInvoke(new Action(AoExpirarSessao)); return; }
+
+        MessageBox.Show("Sua sessão expirou ou foi encerrada pela API. Faça login novamente.", "Sessão expirada", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        AuthService.Instance.Logout();
+        Hide();
+        var login = new FormLogin();
+        login.FormClosed += (s, e) => Close();
+        login.Show();
     }
 
     private void MontarMenuPorPerfil()
