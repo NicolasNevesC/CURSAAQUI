@@ -399,6 +399,18 @@ function getAllCourses() {
   return window.courses || (typeof courses !== "undefined" ? courses : []);
 }
 
+// Atualiza os contadores dos botões de nível com base nos cursos reais da API
+function updateLevelTabCounts() {
+  const coursesList = getAllCourses();
+  document.querySelectorAll('.tab-count[data-count-level]').forEach(span => {
+    const lvl = span.getAttribute('data-count-level');
+    const count = lvl === 'all'
+      ? coursesList.length
+      : coursesList.filter(c => (c.minLevel || 1) === Number(lvl)).length;
+    span.textContent = count > 0 ? `(${count})` : '';
+  });
+}
+
 function renderCourses() {
   const grid = document.getElementById("courseGrid");
   if (!grid) return; 
@@ -408,6 +420,8 @@ function renderCourses() {
   const user = Storage.getLoggedUser();
   const records = user ? (JSON.parse(localStorage.getItem(`user_courses_progress_${user.email}`)) || {}) : {};
   const coursesList = getAllCourses();
+
+  updateLevelTabCounts();
 
   if (coursesList && coursesList.length > 0) {
     renderLevelTracks(coursesList, records, user, grid);
