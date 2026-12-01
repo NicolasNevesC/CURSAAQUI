@@ -1,4 +1,4 @@
-// ============================================================
+﻿// ============================================================
 // dashboard.js - Painel dinâmico do Aluno e do Professor
 // Renderiza o dashboard correto dependendo do usuário logado:
 //   - Aluno  → progresso dos cursos, pareceres e certificados
@@ -368,13 +368,19 @@ function renderTeacherDashboard(container, user) {
 // Preenche o modal com: título do curso, dados do aluno,
 // e cada questão do quiz com destaque visual nas respostas.
 // ─────────────────────────────────────────────────────────────
-function abrirModalCorrecao(submissionId) {
+async function abrirModalCorrecao(submissionId) {
   // Salva o ID globalmente para uso posterior em salvarCorrecaoProfessor()
   activeCorrectionId = submissionId;
 
   const submissions = JSON.parse(localStorage.getItem("teacher_activity_submissions")) || [];
   const sub = submissions.find(s => s.id === submissionId);
   if (!sub) return; // submissão não encontrada
+  try {
+    Object.assign(sub, await CursaData.loadAttemptDetail(submissionId)); // respostas e gabarito vêm da API
+  } catch (err) {
+    showToast(err.message);
+    return;
+  }
 
   const modal = document.getElementById("correctionModal");
   if (!modal) return; // modal não existe no DOM ainda
@@ -458,43 +464,22 @@ function fecharModalCorrecao() {
 // submissão para "Corrigido" e salva tudo no localStorage.
 // Após salvar, fecha o modal e recarrega o dashboard.
 // ─────────────────────────────────────────────────────────────
-function salvarCorrecaoProfessor() {
-  // Garante que existe uma submissão ativa para corrigir
+async function salvarCorrecaoProfessor() {
   if (!activeCorrectionId) return;
-
-  const submissions = JSON.parse(localStorage.getItem("teacher_activity_submissions")) || [];
-
-  // Encontra o índice da submissão no array para poder editá-la
-  const subIdx = submissions.findIndex(s => s.id === activeCorrectionId);
-  if (subIdx === -1) return; // submissão não encontrada
-
-  const feedback = document.getElementById("modalFeedbackText").value.trim();
-
-  // Atualiza os campos da submissão corrigida
-  submissions[subIdx].status   = "Corrigido";
-  submissions[subIdx].feedback = feedback || "Atividade avaliada e aprovada pelo professor.";
-  submissions[subIdx].gradedAt = new Date().toLocaleDateString('pt-BR'); // data de correção
-
-  // Persiste as alterações no localStorage
-  localStorage.setItem("teacher_activity_submissions", JSON.stringify(submissions));
-
-  if (typeof showToast === "function") {
-    showToast("Correção e parecer salvos com sucesso!");
+  const feedback = document.getElementById("modalFeedbackText").value.trim()
+    || "Atividade avaliada e aprovada pelo professor.";
+  try {
+    await Api.put(`/api/tentativas/${activeCorrectionId}/correcao`, { feedback });
+    await CursaData.loadTeacher();
+  } catch (err) {
+    showToast(err.message);
+    return;
   }
-
+  showToast("Correção e parecer salvos com sucesso!");
   fecharModalCorrecao(); // fecha o modal
   loadDashboard();       // recarrega o painel para refletir as mudanças
 }
 
-
-// ─────────────────────────────────────────────────────────────
-// gerarCertificadoDoPainel(courseTitle)
-// Abre o modal de certificado para um curso concluído.
-// Usa a função generateCertificate() de certificate.js se
-// disponível; caso contrário, valida com checkCertificateEligibility()
-// (também de certificate.js) antes de preencher o modal manualmente.
-// Em nenhum caso o modal é aberto sem passar por essa validação.
-// ─────────────────────────────────────────────────────────────
 function gerarCertificadoDoPainel(courseTitle) {
   const user = Storage.getLoggedUser();
   if (!user) {
@@ -541,6 +526,6 @@ function gerarCertificadoDoPainel(courseTitle) {
 // Quando o HTML da página terminar de carregar, chama loadDashboard()
 // para renderizar o painel do usuário logado (se houver).
 // ─────────────────────────────────────────────────────────────
-document.addEventListener("DOMContentLoaded", loadDashboard);
+// loadDashboard() é chamado por app.js depois que os dados chegam da API.
 
 

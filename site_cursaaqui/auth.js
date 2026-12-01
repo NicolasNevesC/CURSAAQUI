@@ -5,110 +5,9 @@
 // ============================================================
 
 // ─────────────────────────────────────────────────────────────
-// IIFE (função auto-executável) que roda logo ao carregar a página.
-// Garante que contas de demonstração (professor e aluno) sempre
-// existam no localStorage, além de popular envios de exemplo.
+// Os dados (usuários, matrículas, atividades...) vêm da Cursa-API.
+// Não existem mais contas/dados de demonstração gravados no navegador.
 // ─────────────────────────────────────────────────────────────
-(function inicializarDadosProfessor() {
-  const users = Storage.getUsers();
-  let updated = false;
-
-  if (!users.some(u => u.email === "ricardo@cursaaqui.com")) {
-    users.push({
-      name: "Prof. Ricardo Silva",
-      email: "ricardo@cursaaqui.com",
-      password: "123456",
-      role: "teacher",
-      xp: 1500,
-      level: 5
-    });
-    updated = true;
-  }
-
-  if (!users.some(u => u.email === "aluno@cursaaqui.com")) {
-    users.push({
-      name: "Matheus Narvaes",
-      email: "aluno@cursaaqui.com",
-      password: "123456",
-      role: "student",
-      xp: 350,
-      level: 2
-    });
-    updated = true;
-  }
-
-  if (updated) {
-    Storage.setUsers(users);
-  }
-
-  const demoStudentProgressKey = "user_courses_progress_aluno@cursaaqui.com";
-  if (!localStorage.getItem(demoStudentProgressKey)) {
-    const demoProgress = {
-      1: {
-        title: "Análise e Desenvolvimento de Sistemas - Manual Acadêmico",
-        progress: 85,
-        pdf: "materiais/ads_manual_academico.pdf"
-      },
-      2: {
-        title: "CLOUD COMPUTING E DEVOPS",
-        progress: 100,
-        pdf: "materiais/cloud_computing_devops.pdf"
-      },
-      3: {
-        title: "SEGURANÇA DA INFORMAÇÃO E LGPD",
-        progress: 40,
-        pdf: "materiais/seguranca_lgpd.pdf"
-      }
-    };
-    localStorage.setItem(demoStudentProgressKey, JSON.stringify(demoProgress));
-  }
-
-  const submissions = JSON.parse(localStorage.getItem("teacher_activity_submissions")) || [];
-  if (submissions.length === 0) {
-    const demoSubmissions = [
-      {
-        id: 101,
-        userName: "Matheus Narvaes",
-        userEmail: "aluno@cursaaqui.com",
-        courseId: 1,
-        courseTitle: "Análise e Desenvolvimento de Sistemas - Manual Acadêmico",
-        answers: { 0: 2, 1: 1, 2: 1, 3: 2, 4: 1, 5: 1, 6: 3, 7: 2, 8: 2, 9: 0 },
-        score: 10,
-        totalQuestions: 10,
-        status: "Pendente",
-        feedback: "",
-        submittedAt: "30/08/2026 14:20"
-      },
-      {
-        id: 102,
-        userName: "Ana Clara Souza",
-        userEmail: "anaclara@gmail.com",
-        courseId: 2,
-        courseTitle: "CLOUD COMPUTING E DEVOPS",
-        answers: { 0: 1 },
-        score: 1,
-        totalQuestions: 1,
-        status: "Pendente",
-        feedback: "",
-        submittedAt: "30/08/2026 15:45"
-      },
-      {
-        id: 103,
-        userName: "Lucas Mendonça",
-        userEmail: "lucas.dev@hotmail.com",
-        courseId: 4,
-        courseTitle: "DESENVOLVIMENTO WEB COM .NET",
-        answers: { 0: 1 },
-        score: 1,
-        totalQuestions: 1,
-        status: "Corrigido",
-        feedback: "Excelente compreensão da arquitetura ASP.NET e Entity Framework! Parabéns.",
-        submittedAt: "29/08/2026 18:10"
-      }
-    ];
-    localStorage.setItem("teacher_activity_submissions", JSON.stringify(demoSubmissions));
-  }
-})();
 
 // ─────────────────────────────────────────────────────────────
 // redirectByRole(user)
@@ -131,8 +30,9 @@ function redirectByRole(user) {
 // ─────────────────────────────────────────────────────────────
 function isSessionValid(user) {
   if (!user || !user.email) return false;
+  if (!window.ApiSession || !ApiSession.token()) return false; // sem token válido = sem sessão
   if (user.tokenExpiresAt && new Date(user.tokenExpiresAt).getTime() < Date.now()) {
-    Storage.clearLoggedUser();
+    ApiSession.clear();
     return false;
   }
   return true;
@@ -147,7 +47,7 @@ function isSessionValid(user) {
 function protectStudentPage() {
   const user = Storage.getLoggedUser();
   if (!user || !isSessionValid(user)) {
-    Storage.clearLoggedUser();
+    ApiSession.clear();
     window.location.replace("index.html?auth=required");
     return null;
   }
@@ -167,7 +67,7 @@ function protectStudentPage() {
 function protectTeacherPage() {
   const user = Storage.getLoggedUser();
   if (!user || !isSessionValid(user)) {
-    Storage.clearLoggedUser();
+    ApiSession.clear();
     window.location.replace("index.html?auth=required");
     return null;
   }
@@ -186,32 +86,11 @@ function protectTeacherPage() {
 function redirectIfAlreadyAuthenticated() {
   const params = new URLSearchParams(window.location.search);
   if (params.get("action") === "logout") {
-    Storage.clearLoggedUser();
+    CursaData.logout();
     return;
   }
   // Usuários autenticados podem navegar livremente na página inicial (index.html)
   // sem serem forçados de volta ao dashboard.
-}
-
-// ─────────────────────────────────────────────────────────────
-// loginAsRole(email, password)
-// Login rápido via botões de demonstração na tela de login.
-// ─────────────────────────────────────────────────────────────
-function loginAsRole(email, password) {
-  const users = Storage.getUsers();
-  const user = users.find(u => u.email === email && u.password === password);
-
-  if (user) {
-    Storage.setLoggedUser(user);
-
-    if (typeof closeAuthModal === "function") closeAuthModal();
-    if (typeof showToast === "function") showToast("Login realizado com sucesso!");
-
-    // Redireciona conforme perfil esperado
-    redirectByRole(user);
-  } else {
-    if (typeof showToast === "function") showToast("Erro ao fazer login rápido. Tente manualmente.");
-  }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -294,54 +173,58 @@ function showRegister(){
 }
 
 // ─────────────────────────────────────────────────────────────
-// register()
+// Estado de "enviando" dos botões de autenticação (evita clique duplo)
 // ─────────────────────────────────────────────────────────────
-function register(){
+function setAuthBusy(btnId, busy, idleText) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  btn.disabled = busy;
+  btn.textContent = busy ? "Aguarde…" : idleText;
+}
+
+// ─────────────────────────────────────────────────────────────
+// register() - cria a conta de ALUNO na API (POST /api/auth/cadastro)
+// Contas de professor são criadas pela administração, não aqui.
+// ─────────────────────────────────────────────────────────────
+async function register(){
   const nameEl     = document.getElementById("registerName");
   const emailEl    = document.getElementById("registerEmail");
   const passwordEl = document.getElementById("registerPassword");
-  const roleEl     = document.getElementById("registerRole");
 
   if (!nameEl || !emailEl || !passwordEl) return;
 
   const name     = nameEl.value.trim();
   const email    = emailEl.value.trim();
   const password = passwordEl.value;
-  const role     = roleEl ? roleEl.value : "student";
 
   if (!name || !email || !password) {
-    if (typeof showToast === "function") showToast("Preencha todos os campos!");
+    showToast("Preencha todos os campos!");
+    return;
+  }
+  if (password.length < 6) {
+    showToast("A senha deve ter pelo menos 6 caracteres.");
     return;
   }
 
-  const users = Storage.getUsers();
-  if (users.some(u => u.email === email)) {
-    if (typeof showToast === "function") showToast("Este e-mail já está cadastrado.");
-    return;
+  setAuthBusy("registerSubmit", true, "Criar Conta");
+  try {
+    const user = await CursaData.register({ nome: name, email, senha: password });
+    showToast("Conta criada com sucesso! Bem-vindo(a), " + user.name.split(" ")[0] + "!");
+    closeAuthModal();
+    redirectByRole(user);
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    setAuthBusy("registerSubmit", false, "Criar Conta");
   }
-
-  Storage.upsertUser({
-    name,
-    email,
-    password,
-    role: role || "student",
-    xp: 0,
-    level: 1,
-    streak: 0
-  });
-
-  if (typeof showToast === "function") showToast("Conta criada com sucesso!");
-  clearRegisterForm();
-  showLogin();
 }
 
 // ─────────────────────────────────────────────────────────────
-// login()
-// Lê dados do formulário, valida e redireciona:
+// login() - autentica na API (POST /api/auth/login)
 //   - Aluno -> aluno.html
 //   - Professor -> professor.html
 // ─────────────────────────────────────────────────────────────
-function login(){
+async function login(){
   const emailInput    = document.getElementById("loginEmail");
   const passwordInput = document.getElementById("loginPassword");
 
@@ -350,24 +233,22 @@ function login(){
   const email    = emailInput.value.trim();
   const password = passwordInput.value;
 
-  const users = Storage.getUsers();
-  const user = users.find(u => u.email === email && u.password === password);
+  if (!email || !password) {
+    showToast("Informe e-mail e senha.");
+    return;
+  }
 
-  if (user) {
-    Storage.setLoggedUser(user);
-
-    if (typeof showToast === "function") {
-      showToast("Login realizado com sucesso!");
-    }
-    
+  setAuthBusy("loginSubmit", true, "Entrar");
+  try {
+    const user = await CursaData.login(email, password);
+    showToast("Login realizado com sucesso!");
     closeAuthModal();
-
-    // Redireciona conforme o perfil
+    passwordInput.value = "";
     redirectByRole(user);
-  } else {
-    if (typeof showToast === "function") {
-      showToast("Usuário ou senha incorretos.");
-    }
+  } catch (err) {
+    showToast(err.status === 401 ? "E-mail ou senha incorretos." : err.message);
+  } finally {
+    setAuthBusy("loginSubmit", false, "Entrar");
   }
 }
 
@@ -385,7 +266,7 @@ function toggleUserMenu() {
 // Encerra a sessão e redireciona de forma limpa para index.html
 // ─────────────────────────────────────────────────────────────
 function logout() {
-  Storage.clearLoggedUser();
+  CursaData.logout();
 
   if (typeof updateAuthUI === "function") {
     updateAuthUI();

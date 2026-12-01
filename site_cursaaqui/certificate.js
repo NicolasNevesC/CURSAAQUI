@@ -1,4 +1,4 @@
-// ─────────────────────────────────────────────────────────────
+﻿// ─────────────────────────────────────────────────────────────
 // checkCertificateEligibility(user, courseName)
 // Função pura: decide se o usuário logado pode emitir o
 // certificado do curso informado. Nega por padrão: só libera
@@ -14,6 +14,9 @@ function checkCertificateEligibility(user, courseName){
   if (!rec) {
     return { ok: false, reason: "not_started", message: "🔒 Você ainda não iniciou este curso." };
   }
+  if (!rec.matriculaId) {
+    return { ok: false, reason: "no_enrollment", message: "🔒 Matrícula não encontrada. Atualize a página e tente novamente." };
+  }
 
   if (rec.progress < 100) {
     return { ok: false, reason: "incomplete", message: `🔒 Conclua 100% do curso para liberar o certificado (atual: ${rec.progress}%).` };
@@ -27,10 +30,10 @@ function checkCertificateEligibility(user, courseName){
   return { ok: true, record: rec };
 }
 
-function generateCertificate(courseName){
-
+// Emite (ou recupera) o certificado na API: POST /api/matriculas/{id}/certificado.
+// A API só emite com curso concluído (100% + aprovado), então a regra vale no servidor também.
+async function generateCertificate(courseName){
   const user = Storage.getLoggedUser();
-
   if(!user){
     showToast("Faça login primeiro.");
     return;
@@ -42,24 +45,38 @@ function generateCertificate(courseName){
     return;
   }
 
+  let cert;
+  try {
+    cert = await Api.post(`/api/matriculas/${eligibility.record.matriculaId}/certificado`);
+  } catch (err) {
+    showToast(err.message);
+    return;
+  }
+
   const modal = document.getElementById("certificateModal");
   if (modal) modal.style.display="flex";
 
   const userEl = document.getElementById("certUser");
-  if (userEl) userEl.innerText = user.name;
+  if (userEl) userEl.innerText = cert.alunoNome || user.name;
 
   const courseEl = document.getElementById("certCourse");
-  if (courseEl) courseEl.innerText = courseName;
+  if (courseEl) courseEl.innerText = cert.cursoTitulo || courseName;
 
   const dateEl = document.getElementById("certDate");
-  if (dateEl) dateEl.innerText = new Date().toLocaleDateString("pt-BR");
+  if (dateEl) dateEl.innerText = new Date(cert.dataEmissao).toLocaleDateString("pt-BR");
 
   const hoursEl = document.getElementById("certHours");
-  if (hoursEl) {
-    const cObj = typeof courses !== "undefined" ? courses.find(c => c.title === courseName) : null;
-    const duration = cObj && cObj.duration ? cObj.duration : "40h";
-    hoursEl.innerText = `Carga Horária Oficial: ${duration}`;
+  if (hoursEl) hoursEl.innerText = `Carga Horária Oficial: ${cert.cargaHoraria}h`;
+
+  // Código de validação (verificável em GET /api/certificados/{codigo})
+  let codeEl = document.getElementById("certCode");
+  if (!codeEl && dateEl && dateEl.parentElement) {
+    codeEl = document.createElement("div");
+    codeEl.id = "certCode";
+    codeEl.style.cssText = "font-size:0.72rem;color:#64748B;margin-top:6px;word-break:break-all;";
+    dateEl.parentElement.appendChild(codeEl);
   }
+  if (codeEl) codeEl.innerText = "Código de validação: " + cert.codigoValidacao;
 }
 
 function closeCertificate(){

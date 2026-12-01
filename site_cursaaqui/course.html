@@ -549,7 +549,34 @@
       .wide-exercise-card { padding: 10px 8px; }
       .q-opt-btn { padding: 8px 8px; font-size: 0.8rem; }
     }
-  </style>
+  
+    /* ═══ AJUSTES DE RESPONSIVIDADE E ALINHAMENTO (revisão) ═══ */
+    .hero .hero-content { align-items: flex-start; text-align: left; max-width: none; margin: 0; min-width: 0; }
+    .hero .hero-content h1 { text-align: left; font-size: clamp(1.5rem, 4.2vw, 2.4rem) !important; line-height: 1.18; margin-bottom: 12px; overflow-wrap: anywhere; }
+    .hero .hero-content p { text-align: left; margin: 0 0 4px 0; max-width: none; font-size: 1rem !important; }
+    .hero .hero-content > div { width: 100%; }
+    .hero-card { min-width: 0; border: 1px solid rgba(100,116,139,0.18); }
+    .hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
+    #lessonList { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    #lessonList li { font-size: 0.9rem; line-height: 1.4; padding: 8px 10px; border-radius: 10px; background: rgba(59,130,246,0.08); overflow-wrap: anywhere; }
+    .btn-glossary-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; white-space: normal; text-align: left; border-radius: 14px; }
+    [style*="min-width: 280px"] { min-width: 0 !important; }
+    #chatInput { min-width: 0; flex: 1 1 auto; width: auto; }
+    #chatInput + button, #chatInput ~ button { flex: 0 0 auto; }
+    section.courses > .glass, section.courses > div { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }
+    [style*="max-width: 950px"] { max-width: 950px !important; width: 100%; box-sizing: border-box; }
+    @media (max-width: 480px) { [style*="max-width: 950px"] { padding: 16px !important; } section.courses { padding-left: 12px; padding-right: 12px; } }
+    @media (max-width: 1023px) {
+      .hero { display: flex; flex-direction: column; align-items: stretch; gap: 20px; padding: 88px 16px 20px 16px; }
+      .hero-card { width: 100%; position: static; }
+      .hero .hero-content a { flex: 1 1 200px; justify-content: center; text-align: center; }
+    }
+    @media (max-width: 480px) {
+      .navbar { gap: 6px; }
+      .navbar .btn-secondary, .navbar .btn-primary { padding: 8px 10px !important; font-size: 0.78rem !important; }
+      #toast-container { left: 8px; right: 8px; }
+    }
+</style>
 </head>
 
 <body>
@@ -557,7 +584,7 @@
   <header class="navbar glass">
     <div class="logo"><a href="index.html" style="text-decoration:none; color:inherit;">🎓 Cursa Aqui</a></div>
     <div style="display: flex; gap: 8px; align-items: center;">
-      <a href="aluno.html" class="btn-secondary" style="text-decoration: none; padding: 8px 14px; font-size: 0.85rem;">🎓 Painel do Aluno</a>
+      <a href="aluno.html" id="panelLink" class="btn-secondary" style="text-decoration: none; padding: 8px 14px; font-size: 0.85rem;">🎓 Painel do Aluno</a>
       <a href="cursos.html" class="btn-primary" style="text-decoration: none; padding: 8px 14px; font-size: 0.85rem;">👈 Voltar aos Cursos</a>
     </div>
   </header>
@@ -780,6 +807,7 @@
 
   <script src="storage.js?v=1.0"></script>
   <script src="utils.js?v=1.0"></script>
+  <script src="api.js?v=1.0"></script>
   <script src="courses.js?v=7.0"></script>
   <script src="auth.js?v=7.0"></script>
   <script src="certificate.js?v=7.0"></script>
@@ -788,9 +816,18 @@
 
   <script>
     let course = null;
-    const user = Storage.getLoggedUser();
+    let user = Storage.getLoggedUser();
 
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
+      // 0. Carrega catálogo, usuário e progresso do aluno a partir da API
+      await CursaCourse.boot();
+      user = Storage.getLoggedUser();
+      const panelLink = document.getElementById("panelLink");
+      if (panelLink && user && user.role === "teacher") {
+        panelLink.href = "professor.html";
+        panelLink.textContent = "👨‍🏫 Painel do Professor";
+      }
+
       // 1. O parâmetro da URL manda: um link direto para um curso específico
       //    nunca deve ser ofuscado pelo último curso salvo no localStorage.
       const params = new URLSearchParams(window.location.search);
@@ -851,28 +888,17 @@
           course = coursesList.find(c => c.id === parseInt(urlCourseId, 10));
         }
 
-        if (!course) {
-          // Tenta recuperar o curso selecionado no Storage
-          const stored = Storage.getSelectedCourse();
-          if (stored) {
-            course = coursesList.find(c => c.id === stored.id || c.title === stored.title) || stored;
-          }
-        }
-
-        // Se ainda não encontrou, usa o curso padrão (ADS - id 1) ou o primeiro do catálogo
-        if (!course && coursesList.length > 0) {
-          course = coursesList.find(c => c.id === 1) || coursesList[0];
-        }
       } else {
-        // Sem parâmetro na URL: retoma o último curso acessado
-        course = Storage.getSelectedCourse();
-        if (!course && coursesList.length > 0) {
-          course = coursesList.find(c => c.id === 1) || coursesList[0];
+        // Sem parâmetro na URL: retoma o último curso acessado (se ainda existir no catálogo)
+        const stored = Storage.getSelectedCourse();
+        if (stored) {
+          course = coursesList.find(c => c.id === stored.id || c.title === stored.title) || null;
         }
       }
 
       if (!course) {
-        window.location.href = "cursos.html";
+        showToast("Curso não encontrado. Escolha um curso no catálogo.");
+        setTimeout(() => { window.location.href = "cursos.html"; }, 1200);
         return;
       }
 
@@ -901,8 +927,8 @@
       const isTeacher = user && user.role === "teacher";
       
       if (!isTeacher && userLevel < minLevel) {
-        alert(`🔒 Este curso requer Nível ${minLevel}. Seu nível atual é ${userLevel}. Conclua as matérias dos níveis anteriores para desbloquear.`);
-        window.location.href = "cursos.html";
+        showToast(`🔒 Este curso requer Nível ${minLevel}. Seu nível atual é ${userLevel}. Conclua as matérias dos níveis anteriores para desbloquear.`);
+        setTimeout(() => { window.location.href = "cursos.html"; }, 2200);
         return;
       }
 
@@ -955,8 +981,17 @@
         course.materialAccessed = true;
       }
 
+      // Prova oficial, última tentativa, avaliação e material vindos da API
+      await CursaCourse.prepare(course);
+      updateMaterialAvailabilityUI(course.pdf || null);
+      if (user && user.role === "student" && course.quizCompleted) {
+        course.studyCompleted = true;
+        course.exercisesUnlocked = true;
+      }
+
       // Se o quiz já estiver marcado como feito, recalcula nota e validação de nota mínima (60%)
-      if (course.quizCompleted && course.quiz && course.quiz.length > 0) {
+      // (para aluno, a nota oficial já veio da API; o recálculo local vale só para visitante/professor)
+      if (course.quizCompleted && course.quiz && course.quiz.length > 0 && !(user && user.role === "student")) {
         let calcScore = 0;
         course.quiz.forEach((q, idx) => {
           if (course.answers && course.answers[idx] === q.correct) calcScore++;
@@ -2314,5 +2349,6 @@
       document.body.classList.remove("printing-cert");
     });
 </script>
+  <script src="course-api.js?v=1.0"></script>
 </body>
 </html>

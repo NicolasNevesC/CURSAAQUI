@@ -2152,3 +2152,34 @@ button, .btn-primary, .btn-secondary {
     margin-bottom: 4px !important;
   }
 }
+
+
+/* ─────────────────────────────────────────────────────────────
+   16. AJUSTES DE RESPONSIVIDADE (revisão com a integração à API)
+   ───────────────────────────────────────────────────────────── */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: clip; }                 /* rede de segurança: nunca rolar para os lados */
+img, video, svg { max-width: 100%; }
+.course-card img { width: 100%; object-fit: cover; }
+
+/* Alvos de toque confortáveis (≥ 44px) em telas de toque */
+@media (pointer: coarse) {
+  button, .btn-primary, .btn-secondary, .menu-item-btn, .filter-btn, .tab-btn {
+    min-height: 44px;
+  }
+}
+
+/* Campos com 16px evitam o zoom automático do iOS ao focar */
+@media (max-width: 768px) {
+  input, select, textarea { font-size: 16px; }
+  .modal-content, .auth-box, .modal-box { max-height: 90vh; overflow-y: auto; }
+}
+
+/* Telas muito pequenas */
+@media (max-width: 360px) {
+  .hero-content h1 { font-size: 1.6rem !important; }
+  .navbar { padding-left: 10px; padding-right: 10px; }
+}
+
+/* Botões nunca ultrapassam a largura do contêiner: o texto quebra de linha */
+.btn-primary, .btn-secondary { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

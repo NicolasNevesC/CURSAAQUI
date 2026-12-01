@@ -1,21 +1,67 @@
-// app.js - Arquivo de Lógica Global Centralizado
+﻿// app.js - Arquivo de Lógica Global Centralizado
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const loadingScreen = document.getElementById("loading-screen");
-  if (loadingScreen) {
-    setTimeout(() => {
-      loadingScreen.style.display = "none";
-    }, 1000);
-  }
+  const hideLoading = () => { if (loadingScreen) loadingScreen.style.display = "none"; };
+  // Tela de carregamento: some assim que os dados chegarem (ou após no máximo 8s)
+  const loadingGuard = setTimeout(hideLoading, 8000);
 
   initTheme();
-  renderCourses();
   setupFilterEvents();
-  updateAuthUI();
-
   const courseGrid = document.getElementById("courseGrid");
   if (courseGrid) courseGrid.addEventListener("click", handleCourseGridClick);
+
+  handleAuthQueryParams();
+  await loadSiteData();
+
+  updateAuthUI();
+  renderCourses();
+  if (typeof loadDashboard === "function") loadDashboard();
+  clearTimeout(loadingGuard);
+  hideLoading();
+
+  // Média/quantidade reais de avaliações chegam em segundo plano
+  CursaData.loadRatingSummaries(() => {
+    if (document.getElementById("courseGrid")) filterCourses();
+  });
 });
+
+// Carrega do banco (API) o catálogo e, se houver sessão de aluno, o progresso dele.
+async function loadSiteData() {
+  await CursaData.loadCatalog();
+  const user = Storage.getLoggedUser();
+  if (user && ApiSession.token()) {
+    try {
+      await CursaData.refreshUser();
+      if (user.role === "student") await CursaData.loadStudent();
+      if (user.role === "teacher") await CursaData.loadTeacher();
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401) {
+        showToast(err.message);
+      }
+    }
+  }
+}
+
+// Mensagens vindas de redirecionamentos (?auth=required|expired / ?action=logout)
+function handleAuthQueryParams() {
+  const params = new URLSearchParams(window.location.search);
+  const auth = params.get("auth");
+  if (params.get("action") === "logout") CursaData.logout(); // garante sessão encerrada ao abrir ?action=logout
+  if (!auth && params.get("action") !== "logout") return;
+  if (auth === "required" || auth === "expired") {
+    setTimeout(() => {
+      showToast(auth === "expired"
+        ? "Sua sessão expirou. Entre novamente."
+        : "Faça login para acessar essa página.");
+      if (typeof openAuthModal === "function") openAuthModal();
+    }, 300);
+  }
+  // Limpa os parâmetros da URL para não repetir a mensagem ao recarregar
+  if (window.history && history.replaceState) {
+    history.replaceState(null, "", window.location.pathname + window.location.hash);
+  }
+}
 
 /**
  * SISTEMA GLOBAL DE NOTIFICAÇÕES (TOAST)
@@ -64,25 +110,14 @@ let currentLevelFilter = 'all';
 
 // Formata a exibição real das avaliações do curso
 function formatCourseRatingDisplay(course) {
-  let media = course.rating;
-  let qtd = course.reviewsCount;
-
-  try {
-    const summary = JSON.parse(localStorage.getItem(`course_reviews_summary_${course.id}`));
-    if (summary && summary.media !== undefined) {
-      media = summary.media;
-      qtd = summary.quantidade;
-    }
-  } catch (e) {}
-
-  if (media !== null && media !== undefined && qtd !== undefined && qtd > 0) {
-    const formattedMedia = Number(media).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    return `★ ${formattedMedia} · ${qtd} ${qtd === 1 ? 'avaliação' : 'avaliações'}`;
-  } else if (media !== null && media !== undefined && media > 0) {
-    const formattedMedia = Number(media).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    const countVal = qtd !== undefined ? qtd : (course.id === 1 ? 28 : 12);
-    return `★ ${formattedMedia} · ${countVal} avaliações`;
+  const media = course.rating;
+  const qtd = course.reviewsCount;
+  const fmt = n => Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  if (qtd === 0) return "★ Sem avaliações";
+  if (media !== null && media !== undefined && qtd > 0) {
+    return `★ ${fmt(media)} · ${qtd} ${qtd === 1 ? 'avaliação' : 'avaliações'}`;
   }
+  if (media !== null && media !== undefined && media > 0) return `★ ${fmt(media)}`;
   return "★ Sem avaliações";
 }
 
@@ -108,7 +143,7 @@ function generateCourseCardHTML(course, actualProgress, user) {
     return `
       <div class="course-card is-locked" data-action="locked" data-course-title="${titleAttr}" data-min-level="${minLevel}" data-user-level="${userLevel}">
         <div class="course-img-wrapper">
-          <img src="${imgSrc}" alt="${titleAttr}">
+          <img loading="lazy" decoding="async" src="${imgSrc}" alt="${titleAttr}">
           <span class="category-tag">${categoryText}</span>
           ${levelTagHTML}
           <span class="lock-tag">🔒 Nível ${minLevel}</span>
@@ -147,7 +182,7 @@ function generateCourseCardHTML(course, actualProgress, user) {
   return `
     <div class="course-card" data-action="watch" data-course-title="${titleAttr}">
       <div class="course-img-wrapper">
-        <img src="${imgSrc}" alt="${titleAttr}">
+        <img loading="lazy" decoding="async" src="${imgSrc}" alt="${titleAttr}">
         <span class="category-tag">${categoryText}</span>
         ${levelTagHTML}
         ${unlockBadge}
@@ -361,26 +396,7 @@ function renderLevelTracks(coursesList, records, user, container) {
 }
 
 function getAllCourses() {
-  const base = window.courses || (typeof courses !== "undefined" ? courses : []);
-  let stored = [];
-  try {
-    const custom = JSON.parse(localStorage.getItem("custom_courses")) || [];
-    if (Array.isArray(custom)) stored = custom;
-  } catch (e) {
-    stored = [];
-  }
-  
-  if (stored.length > 0) {
-    const baseMap = new Map(base.map(c => [c.id, c]));
-    const merged = base.map(c => ({ ...c }));
-    stored.forEach(c => {
-      if (!baseMap.has(c.id)) {
-        merged.push(c);
-      }
-    });
-    return merged;
-  }
-  return base;
+  return window.courses || (typeof courses !== "undefined" ? courses : []);
 }
 
 function renderCourses() {
@@ -395,6 +411,8 @@ function renderCourses() {
 
   if (coursesList && coursesList.length > 0) {
     renderLevelTracks(coursesList, records, user, grid);
+  } else {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;opacity:.8;">Nenhum curso disponível no momento.</div>`;
   }
 }
 
@@ -418,7 +436,10 @@ function watchCourse(courseName) {
       Storage.setSelectedCourse(found);
     }
   }
-  window.location.href = `course.html?name=${encodeURIComponent(courseName)}`;
+  const target = (getAllCourses() || []).find(c => c.title === courseName);
+  window.location.href = target
+    ? `course.html?id=${encodeURIComponent(target.id)}`
+    : `course.html?name=${encodeURIComponent(courseName)}`;
 }
 
 function clearSearchInput() {
@@ -640,6 +661,13 @@ function updateAuthUI() {
     const xpBar = document.getElementById("xp-progress-bar");
 
     if (menuName) menuName.innerText = user.name + (user.role === "teacher" ? " (Prof)" : "");
+    // "Meu painel" leva ao painel correto de acordo com o perfil
+    const panelBtn = document.getElementById("menu-panel-btn");
+    const panelHref = user.role === "teacher" ? "professor.html" : "aluno.html";
+    if (panelBtn) {
+      panelBtn.textContent = user.role === "teacher" ? "👨‍🏫 Meu Painel do Professor" : "🎓 Meu Painel do Aluno";
+      panelBtn.onclick = () => { window.location.href = panelHref; };
+    }
     if (userLevel) userLevel.innerText = user.level;
     if (xpRatio) xpRatio.innerText = `${user.xp} / ${xpNeeded} XP`;
     if (xpBar) xpBar.style.width = `${progressPercent}%`;

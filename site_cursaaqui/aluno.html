@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <script>
@@ -901,6 +901,7 @@ body {
 @media (max-width: 1024px) {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .two-col { grid-template-columns: 1fr; }
+.two-col:has(> :only-child) { grid-template-columns: 1fr; }
 }
 @media (max-width: 768px) {
   .sb-toggle-btn { display: inline-flex; }
@@ -972,6 +973,19 @@ body {
   .course-card-actions { flex-direction: column; gap: 8px; }
   .course-card-actions .btn { width: 100%; justify-content: center; }
 }
+
+/* ═══ AJUSTES DE RESPONSIVIDADE (revisão) ═══ */
+.topbar-right .btn, .topbar .btn { white-space: nowrap; }
+.topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+.two-col { grid-template-columns: 1fr; }          /* um card só: ocupa a largura toda */
+img { max-width: 100%; }
+@media (max-width: 600px) {
+  .topbar { gap: 8px; }
+  .topbar-title { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
+  .topbar-right .btn-primary { display: none; }   /* o atalho "Explorar Mais Cursos" já existe na barra lateral */
+  .panel-card { overflow-x: auto; }
+}
+@media (pointer: coarse) { .btn, .nav-item, .filter-tab { min-height: 44px; } }
 </style>
 </head>
 <body>
@@ -1036,8 +1050,8 @@ body {
       </div>
     </div>
     <div style="display: flex; gap: 6px;">
-      <button class="btn btn-secondary btn-sm" style="flex: 1; justify-content: center;" onclick="openPersonaSwitcher()">
-        🔄 Trocar Aluno
+      <button class="btn btn-secondary btn-sm" style="flex: 1; justify-content: center;" onclick="window.location.href='cursos.html'">
+        📚 Catálogo de Cursos
       </button>
       <button class="btn btn-secondary btn-sm" style="color: var(--danger);" onclick="doLogout()" title="Sair">
         🚪
@@ -1052,7 +1066,7 @@ body {
     <div class="topbar-left">
       <button class="sb-toggle-btn" id="sbToggleBtn" onclick="toggleSidebar()" aria-label="Abrir menu">☰</button>
       <h2 class="topbar-title" id="topTitle">📊 Visão Geral do Aluno</h2>
-      <div class="topbar-streak" title="Você está estudando com consistência!">
+      <div class="topbar-streak" style="display:none" title="Você está estudando com consistência!">
         <span>🔥</span>
         <span id="streakDays">0 Dias Seguidos</span>
       </div>
@@ -1332,6 +1346,7 @@ body {
 <!-- SCRIPTS DE SUPORTE -->
 <script src="storage.js?v=1.0"></script>
 <script src="utils.js?v=1.0"></script>
+  <script src="api.js?v=1.0"></script>
 <script src="courses.js?v=7.0"></script>
 <script src="auth.js?v=7.0"></script>
 
@@ -1346,57 +1361,18 @@ let quizQuestionsPool = [];
 let quizSessionScore = 0;
 
 // Inicialização protegida por perfil
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   const student = protectStudentPage();
   if (!student) return; // Redirecionamento executado se não for aluno com sessão válida
 
-  initStudentProgress(student);
   initTheme();
-  loadAllStudentData();
   setupNavigationEvents();
+  await bootStudentPage(); // catálogo, usuário, progresso e painel vindos da API
+  if (!getLoggedUser()) return; // sessão encerrada pela API (401)
+  loadAllStudentData();
 });
 
 // Inicializa progresso de demonstração somente se a conta for o aluno demo oficial
-function initStudentProgress(user) {
-  if (!user || !user.email) return;
-  const progressKey = `user_courses_progress_${user.email}`;
-
-  // Se o usuário não for a conta demo oficial (aluno@cursaaqui.com):
-  // Limpa quaisquer dados legados que tenham sido auto-injetados pelo demo anterior
-  if (user.email !== "aluno@cursaaqui.com") {
-    let progress = JSON.parse(localStorage.getItem(progressKey));
-    if (progress && (user.xp === 0 || !user.xp)) {
-      const keys = Object.keys(progress);
-      if (keys.length === 3 && progress[1]?.progress === 85 && progress[2]?.progress === 100 && progress[3]?.progress === 40) {
-        localStorage.removeItem(progressKey);
-      }
-    }
-    return; // Novo usuário cadastrado sempre permanece 100% zerado
-  }
-
-  // Apenas conta de demonstração institucional
-  let progress = JSON.parse(localStorage.getItem(progressKey));
-  if (!progress || Object.keys(progress).length === 0) {
-    progress = {
-      1: {
-        title: "Análise e Desenvolvimento de Sistemas - Manual Acadêmico",
-        progress: 85,
-        pdf: "materiais/ads_manual_academico.pdf"
-      },
-      2: {
-        title: "CLOUD COMPUTING E DEVOPS",
-        progress: 100,
-        pdf: "materiais/cloud_computing_devops.pdf"
-      },
-      3: {
-        title: "SEGURANÇA DA INFORMAÇÃO E LGPD",
-        progress: 40,
-        pdf: "materiais/seguranca_lgpd.pdf"
-      }
-    };
-    localStorage.setItem(progressKey, JSON.stringify(progress));
-  }
-}
 function getLoggedUser() {
   return Storage.getLoggedUser();
 }
@@ -1428,7 +1404,7 @@ function loadAllStudentData() {
   document.getElementById("statTotalXp").textContent = `${xp} XP`;
 
   // Streak de estudos (calculado ou default 0 para novos usuários)
-  const streak = user.streak !== undefined ? user.streak : (user.email === 'aluno@cursaaqui.com' ? 5 : 0);
+  const streak = user.streak !== undefined ? user.streak : 0;
   const streakEl = document.getElementById("streakDays");
   if (streakEl) {
     streakEl.textContent = `${streak} ${streak === 1 ? 'Dia Seguido' : 'Dias Seguidos'}`;
@@ -2057,5 +2033,6 @@ function doLogout() {
   window.location.href = "index.html";
 }
 </script>
+<script src="aluno-api.js?v=1.0"></script>
 </body>
 </html>

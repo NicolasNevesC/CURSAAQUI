@@ -248,6 +248,17 @@ tbody tr:hover td{background:rgba(255,255,255,0.025);}
   .search-box { width: 100%; }
 }
 
+
+/* ═══ AJUSTES DE RESPONSIVIDADE (revisão) ═══ */
+.topbar-right .btn, .topbar .btn { white-space: nowrap; }
+.topbar-right { flex-wrap: wrap; justify-content: flex-end; }
+img { max-width: 100%; }
+.panel-card, .card { overflow-x: auto; }
+@media (max-width: 600px) {
+  table { min-width: 520px; }
+  .topbar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+}
+@media (pointer: coarse) { .btn { min-height: 44px; } }
 </style>
 </head>
 <body>
@@ -406,6 +417,7 @@ tbody tr:hover td{background:rgba(255,255,255,0.025);}
 
 <script src="storage.js?v=1.0"></script>
 <script src="utils.js?v=1.0"></script>
+  <script src="api.js?v=1.0"></script>
 <script src="courses.js?v=7.0"></script>
 <script src="auth.js?v=7.0"></script>
 <script>
@@ -711,8 +723,10 @@ function showToast(msg){const t=document.getElementById("toast");t.textContent=m
 // Logout
 function doLogout(){Storage.clearLoggedUser();window.location.href="index.html";}
 
-// Init
+// Init: primeiro desenha o que existe, depois carrega do banco (professor-api.js)
 initPersona();renderOverview();
 </script>
+<script src="professor-api.js?v=1.0"></script>
+<script>bootTeacherPage();</script>
 </body>
 </html>
