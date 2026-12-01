@@ -412,7 +412,20 @@ function renderCourses() {
   if (coursesList && coursesList.length > 0) {
     renderLevelTracks(coursesList, records, user, grid);
   } else {
-    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;opacity:.8;">Nenhum curso disponível no momento.</div>`;
+    const offline = !CursaData.isCatalogFromApi();
+    grid.innerHTML = `
+      <div style="grid-column:1/-1;text-align:center;padding:60px 20px;opacity:.85;">
+        <div style="font-size:2.5rem;margin-bottom:12px;">${offline ? "⚠️" : "📚"}</div>
+        <div style="font-size:1.1rem;font-weight:600;margin-bottom:8px;">
+          ${offline ? "Sem conexão com o servidor" : "Nenhum curso cadastrado ainda"}
+        </div>
+        <div style="font-size:.95rem;opacity:.75;">
+          ${offline
+            ? "Não foi possível carregar os cursos. Verifique se a API está online e recarregue a página."
+            : "Os cursos aparecerão aqui assim que forem cadastrados no painel do administrador."}
+        </div>
+        ${offline ? `<button onclick="location.reload()" style="margin-top:20px;padding:10px 24px;border-radius:8px;border:none;background:#3B82F6;color:#fff;cursor:pointer;font-size:.95rem;">↻ Tentar novamente</button>` : ""}
+      </div>`;
   }
 }
 
