@@ -148,6 +148,16 @@
 
     if (!resp.ok) {
       if (resp.status === 401 && token && opts.auth !== false) handleUnauthorized();
+      // A API retorna 403 quando ctx.Fail() é chamado no OnTokenValidated
+      // (usuário inativo/inexistente), o que também indica sessão inválida.
+      if (resp.status === 403 && token && opts.auth !== false) {
+        const msg = data && typeof data.erro === "string" ? data.erro : "";
+        const isSessionInvalid = !msg || msg.toLowerCase().includes("inativo") ||
+          msg.toLowerCase().includes("inválido") || msg.toLowerCase().includes("invalido") ||
+          msg.toLowerCase().includes("inexistente") || msg.toLowerCase().includes("sessão") ||
+          msg.toLowerCase().includes("sessao");
+        if (isSessionInvalid) handleUnauthorized();
+      }
       throw new ApiError(extractMessage(resp.status, data), resp.status, data);
     }
     return data;
