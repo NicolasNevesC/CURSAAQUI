@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CursaAqui.App")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+578d2e6a368b661730d5c32aa5cb67e5678485c2")]
 [assembly: System.Reflection.AssemblyProductAttribute("CursaAqui.App")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CursaAqui.App")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
