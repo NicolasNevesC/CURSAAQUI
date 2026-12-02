@@ -207,8 +207,28 @@ public class ProvasController(CursaAquiDbContext db) : ApiBase
     [HttpGet("cursos/{cursoId:int}/prova"), Authorize(Roles = "Aluno")]
     public async Task<IActionResult> ProvaDoAluno(int cursoId)
     {
-        if (!await db.Matriculas.AnyAsync(m => m.AlunoId == UserId && m.CursoId == cursoId && m.Status != StatusMatricula.Cancelada))
-            return Erro(409, "Inicie o curso para acessar a avaliação.");
+        // Cria a matrícula automaticamente caso o aluno ainda não tenha iniciado o curso,
+        // evitando o 409 que bloqueava o carregamento dos exercícios no site.
+        var matricula = await db.Matriculas.FirstOrDefaultAsync(
+            m => m.AlunoId == UserId && m.CursoId == cursoId && m.Status != StatusMatricula.Cancelada);
+        if (matricula == null)
+        {
+            var curso = await db.Cursos.FirstOrDefaultAsync(c => c.Id == cursoId);
+            if (curso == null) return Erro(404, "Curso não encontrado.");
+            if (!curso.Ativo) return Erro(409, "Este curso está inativo.");
+            var aluno = await db.Alunos.FirstOrDefaultAsync(a => a.Id == UserId);
+            if (aluno == null) return Erro(404, "Aluno não encontrado.");
+            var par = await db.ParametrosSistema.AsNoTracking().FirstAsync(p => p.Id == 1);
+            matricula = new Matricula
+            {
+                AlunoId = UserId,
+                CursoId = cursoId,
+                PeriodoLetivo = par.PeriodoLetivoAtual,
+                Status = StatusMatricula.Ativa
+            };
+            db.Matriculas.Add(matricula);
+            await db.SaveChangesAsync();
+        }
 
         var p = await db.Provas.AsNoTracking().Include(x => x.Questoes).ThenInclude(q => q.Alternativas)
             .AsSplitQuery().FirstOrDefaultAsync(x => x.CursoId == cursoId && x.Tipo == TipoProva.Avaliacao);

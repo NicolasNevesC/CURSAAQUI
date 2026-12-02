@@ -167,12 +167,14 @@ public class AvaliacoesCursoController(CursaAquiDbContext db) : ApiBase
         var curso = await db.Cursos.FirstOrDefaultAsync(c => c.Id == cursoId);
         if (curso == null) return Erro(404, "Curso não encontrado.");
 
-        // Regra 4.1: A API deve confirmar a conclusão de 100% antes de aceitar uma avaliação
+        // Regra 4.1: A API deve confirmar a conclusão de 100% antes de aceitar uma avaliação.
+        // Usa 409 (conflito de estado) em vez de 403 (proibido), pois não é falta de permissão:
+        // o aluno simplesmente ainda não atingiu o pré-requisito.
         var matricula = await db.Matriculas.AsNoTracking()
             .FirstOrDefaultAsync(m => m.AlunoId == UserId && m.CursoId == cursoId);
         if (matricula == null || matricula.ProgressoPercentual < 100)
         {
-            return Erro(403, "Você deve concluir 100% do curso antes de poder avaliá-lo.");
+            return Erro(409, "Você deve concluir 100% do curso antes de poder avaliá-lo.");
         }
 
         var av = await db.AvaliacoesCurso.FirstOrDefaultAsync(a => a.CursoId == cursoId && a.AlunoId == UserId);

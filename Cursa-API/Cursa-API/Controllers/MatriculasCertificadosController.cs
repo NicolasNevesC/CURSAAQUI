@@ -103,6 +103,18 @@ public class MatriculasController(CursaAquiDbContext db, MatriculaService svc) :
 
     // ================= ALUNO (site) =================
 
+    /// <summary>Devolve a matrícula ativa do aluno logado para um curso, sem precisar carregar todo o dashboard.</summary>
+    [HttpGet("cursos/{cursoId:int}/minha-matricula"), Authorize(Roles = "Aluno")]
+    public async Task<IActionResult> MinhaMatricula(int cursoId)
+    {
+        var m = await db.Matriculas.AsNoTracking()
+            .Where(x => x.AlunoId == UserId && x.CursoId == cursoId && x.Status != StatusMatricula.Cancelada)
+            .OrderByDescending(x => x.DataMatricula)
+            .Select(Consultas.MatriculaProj)
+            .FirstOrDefaultAsync();
+        return m == null ? Erro(404, "Matrícula não encontrada.") : Ok(m);
+    }
+
     /// <summary>Botão "Iniciar curso": cria a matrícula (valida nível mínimo, vagas e trava global).</summary>
     [HttpPost("cursos/{cursoId:int}/iniciar"), Authorize(Roles = "Aluno")]
     public async Task<IActionResult> Iniciar(int cursoId)

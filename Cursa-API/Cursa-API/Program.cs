@@ -122,6 +122,33 @@ builder.Services
                 {
                     ctx.Fail("Usuário inativo ou inexistente.");
                 }
+            },
+
+            // Garante que falhas de autenticação (token inválido, expirado,
+            // usuário inativo via ctx.Fail) sempre retornem 401 com JSON,
+            // nunca o 403 padrão do ASP.NET — assim o front-end reconhece
+            // a sessão inválida e redireciona para o login corretamente.
+            OnChallenge = ctx =>
+            {
+                ctx.HandleResponse();
+                ctx.Response.StatusCode = 401;
+                ctx.Response.ContentType = "application/json";
+                var erro = ctx.AuthenticateFailure?.Message ?? "Sua sessão expirou. Entre novamente.";
+                return ctx.Response.WriteAsync(
+                    System.Text.Json.JsonSerializer.Serialize(new { erro })
+                );
+            },
+
+            // Usuário autenticado mas sem a role exigida: retorna 403 limpo com JSON.
+            OnForbidden = ctx =>
+            {
+                ctx.Response.StatusCode = 403;
+                ctx.Response.ContentType = "application/json";
+                return ctx.Response.WriteAsync(
+                    System.Text.Json.JsonSerializer.Serialize(
+                        new { erro = "Você não tem permissão para esta ação." }
+                    )
+                );
             }
         };
     });

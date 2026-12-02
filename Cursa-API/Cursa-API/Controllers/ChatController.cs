@@ -20,8 +20,25 @@ public class ChatController(CursaAquiDbContext db) : ApiBase
 
         if (User.IsInRole("Aluno"))
         {
-            if (!await db.Matriculas.AnyAsync(m => m.AlunoId == UserId && m.CursoId == cursoId))
-                return (0, Erro(403, "Inicie o curso para conversar com o professor."));
+            // Cria matrícula automaticamente se o aluno ainda não iniciou o curso,
+            // para não bloquear o acesso ao chat com 403.
+            var matricula = await db.Matriculas.FirstOrDefaultAsync(
+                m => m.AlunoId == UserId && m.CursoId == cursoId && m.Status != StatusMatricula.Cancelada);
+            if (matricula == null)
+            {
+                if (!curso.Ativo) return (0, Erro(409, "Este curso está inativo."));
+                var aluno = await db.Alunos.FirstOrDefaultAsync(a => a.Id == UserId);
+                if (aluno == null) return (0, Erro(404, "Aluno não encontrado."));
+                var par = await db.ParametrosSistema.AsNoTracking().FirstAsync(p => p.Id == 1);
+                db.Matriculas.Add(new Matricula
+                {
+                    AlunoId = UserId,
+                    CursoId = cursoId,
+                    PeriodoLetivo = par.PeriodoLetivoAtual,
+                    Status = StatusMatricula.Ativa
+                });
+                await db.SaveChangesAsync();
+            }
             return (UserId, null);
         }
 
